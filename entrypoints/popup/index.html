@@ -37,7 +37,11 @@
 
       <section class="status">
         <span class="dot" id="statusDot"></span>
-        <span id="statusText">Sponsored cards are on</span>
+        <span id="statusText" aria-live="polite">Sponsored cards are on</span>
+        <span class="status-info" aria-hidden="true"></span>
+        <span id="availabilityTooltip" class="status-tooltip" role="tooltip">
+          There are no ads targeting you now. The system will check regularly for new ads. This is normal. You don’t have to do anything.
+        </span>
       </section>
 
       <section class="account" id="accountSection">

@@ -3,13 +3,14 @@ import { fetchEarnings } from '../../lib/api';
 
 const appEl = document.getElementById('app')!;
 const earningsEl = document.getElementById('earningsAmount')!;
-const statusEl = document.querySelector('.status')!;
+const statusEl = document.querySelector<HTMLElement>('.status')!;
 const statusText = document.getElementById('statusText')!;
 const globalToggle = document.getElementById('globalToggle') as HTMLInputElement;
 const signinBtn = document.getElementById('signinBtn') as HTMLButtonElement;
 const signinMessage = document.getElementById('signinMessage')!;
 const dashboardBtn = document.getElementById('dashboardBtn') as HTMLButtonElement;
 const buildInfoEl = document.getElementById('buildInfo')!;
+let statusUpdate = 0;
 
 buildInfoEl.textContent = browser.runtime.getManifest().version_name ?? '';
 
@@ -34,7 +35,7 @@ async function init() {
     renderEarnings(cachedEarnings);
   }
   globalToggle.checked = enabled;
-  renderEnabled(enabled);
+  void updateAdStatus();
   renderSignedIn(cachedSignedIn);
 
   let earningsFetchAttempted = false;
@@ -54,6 +55,9 @@ async function init() {
 
   const signedIn = !!signinResp?.signedIn;
   renderSignedIn(signedIn);
+  if (signedIn && globalToggle.checked) {
+    void browser.runtime.sendMessage({ type: 'REFRESH_ADS' }).catch(() => {});
+  }
 
   // The credentials snapshot at the top of init() can predate the CHECK_SIGNIN round trip:
   // that call is what makes the background store a fresh device token (e.g. right after
@@ -105,10 +109,22 @@ function renderEarnings(value: number) {
 }
 
 globalToggle.addEventListener('change', async () => {
-  const enabled = globalToggle.checked;
-  await storage.setEnabled(enabled);
-  renderEnabled(enabled);
+  void updateAdStatus();
+  await storage.setEnabled(globalToggle.checked);
 });
+
+storage.onAdAvailabilityChanged(() => void updateAdStatus());
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && statusEl.matches('.is-unavailable:not(.tooltip-dismissed):is(:hover, :focus)')) {
+    event.preventDefault();
+    statusEl.classList.add('tooltip-dismissed');
+  }
+});
+
+for (const event of ['mouseenter', 'focus']) {
+  statusEl.addEventListener(event, () => statusEl.classList.remove('tooltip-dismissed'));
+}
 
 signinBtn.addEventListener('click', async () => {
   signinBtn.disabled = true;
@@ -122,11 +138,24 @@ dashboardBtn.addEventListener('click', () => {
   browser.tabs.create({ url: 'https://chatwait.com/dashboard' });
 });
 
-function renderEnabled(enabled: boolean) {
+async function updateAdStatus() {
+  const update = ++statusUpdate;
+  const enabled = globalToggle.checked;
+  const noAds = enabled && !(await storage.hasAvailablePaidAds());
+  if (update !== statusUpdate) return;
+
   statusEl.classList.toggle('is-off', !enabled);
-  statusText.textContent = enabled
-    ? 'Sponsored cards are on'
-    : 'Sponsored cards are paused';
+  statusEl.classList.toggle('is-unavailable', noAds);
+  if (noAds) {
+    statusEl.tabIndex = 0;
+    statusEl.setAttribute('aria-describedby', 'availabilityTooltip');
+  } else {
+    statusEl.removeAttribute('tabindex');
+    statusEl.removeAttribute('aria-describedby');
+    statusEl.classList.remove('tooltip-dismissed');
+  }
+  if (!enabled) statusText.textContent = 'Sponsored cards are paused';
+  else statusText.textContent = noAds ? 'No ads available now.' : 'Sponsored cards are on';
 }
 
 function renderSignedIn(signedIn: boolean) {

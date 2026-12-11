@@ -1,4 +1,4 @@
-import { storage } from '../lib/storage';
+import { AD_BUNDLE_EXPIRED_MS, storage } from '../lib/storage';
 import { ApiStatusError, fetchAdBundle, fetchDeviceLinked } from '../lib/api';
 import { flushQueue, startEventFlusher } from '../lib/schedule';
 import { log } from '../lib/log';
@@ -13,7 +13,6 @@ import { chooseAdByServeHistory } from '../lib/ad-selection';
 // AD_BUNDLE_EXPIRED_MS (a refresh kept failing) is never served at all.
 const AD_BUNDLE_MAX_AGE_MS = 15 * 60 * 1000;
 const AD_BUNDLE_REFRESH_WAIT_MS = 2000;
-const AD_BUNDLE_EXPIRED_MS = 23 * 60 * 60 * 1000;
 // Adaptive sign-in poll. The sign-in moment itself is caught instantly by the tabs.onUpdated
 // listener below (any tab landing on chatwait.com/dashboard or /onboarding), the popup's
 // CHECK_SIGNIN, a prompt on a chat site while signed out, and an ads-bundle 401 (see
@@ -90,8 +89,8 @@ export default defineBackground(() => {
       return true;
     }
     if (message.type === 'REFRESH_ADS') {
-      // Sent by the content script on every chat-site page load: a prefetch so the next
-      // GET_AD rarely has to wait, skipped while the cached bundle is still fresh.
+      // Prefetch on chat-site page load and refresh inventory when the popup opens.
+      // Both paths skip the request while the cached bundle is fresh.
       refreshAdBundleIfStale().then(() => sendResponse({ ok: true }));
       return true;
     }

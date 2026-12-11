@@ -26,6 +26,7 @@ const KEYS = {
 const LAST_SHOWN_AD_TTL_MS = 10 * 60 * 1000;
 const MAX_AD_SERVE_HISTORY_ENTRIES = 500;
 const INSTALLATION_HEARTBEAT_INTERVAL_MS = 12 * 60 * 60 * 1000;
+export const AD_BUNDLE_EXPIRED_MS = 23 * 60 * 60 * 1000;
 
 /** How long a qualified impression locks its ad out of local re-selection --
  * T-20260804-1411-response-gated-ad-exclusion. Deliberately a flat client-side constant
@@ -115,6 +116,21 @@ export const storage = {
 
   async getAdBundle(): Promise<AdCreative[]> {
     return (await get<AdCreative[]>(KEYS.adBundle)) ?? HOUSE_AD_BUNDLE;
+  },
+
+  async hasAvailablePaidAds(): Promise<boolean> {
+    const [bundle, age] = await Promise.all([storage.getAdBundle(), storage.msSinceAdBundleFetch()]);
+    if (age >= AD_BUNDLE_EXPIRED_MS) return false;
+    const paidAds = await storage.filterAvailableAds(bundle.filter((ad) => !ad.is_house_ad));
+    return paidAds.length > 0;
+  },
+
+  onAdAvailabilityChanged(listener: () => void): void {
+    browser.storage.onChanged.addListener((changes, area) => {
+      if (area === 'local' && (changes[KEYS.adBundle] || changes[KEYS.adBundleFetchedAt] || changes[KEYS.adDedupState])) {
+        listener();
+      }
+    });
   },
 
   /** True once a real bundle has come back from `/ads-bundle` at least once — false means

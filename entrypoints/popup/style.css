@@ -151,6 +151,7 @@ header {
 }
 
 .status {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -173,6 +174,49 @@ header {
 .status.is-off .dot {
   background: #64748b;
   box-shadow: 0 0 0 4px rgba(100, 116, 139, 0.12);
+}
+
+.status.is-unavailable .dot {
+  background: #eab308;
+  box-shadow: 0 0 0 4px rgba(234, 179, 8, 0.18);
+}
+
+.status-info {
+  display: none;
+  flex: 0 0 13px;
+  height: 13px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: #64748b;
+}
+
+.status-info::before {
+  width: 2px;
+  height: 7px;
+  border-radius: 1px;
+  background: linear-gradient(to bottom, currentColor 2px, transparent 2px 3px, currentColor 3px);
+  content: "";
+}
+
+.status.is-unavailable .status-info {
+  display: grid;
+}
+
+.status-tooltip {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset: 100% 0 auto;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #ffffff;
+  line-height: 1.45;
+}
+
+.status.is-unavailable:not(.tooltip-dismissed):is(:hover, :focus) .status-tooltip {
+  display: block;
 }
 
 .account {
